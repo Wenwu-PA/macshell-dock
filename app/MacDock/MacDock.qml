@@ -794,8 +794,25 @@ Scope {
     Timer { id: pruneTimer; interval: 8200; onTriggered: root.rebuild() }
 
     // ───────────── UI ─────────────
+    // Instantiate a dock only after it is first selected. Keep previously used
+    // docks hidden so changing monitors does not destroy in-flight captures.
+    property var preparedDockScreens: []
+    readonly property var visibleDockScreens: {
+        if (!root.settingsReady || !root.dockEnabled) return []
+        const screens = Quickshell.screens
+        const preferred = root.runtimeMonitor || root.monitor
+        const selected = root.monitor === "" ? screens
+            : [screens.find(screen => screen.name === preferred) ?? screens[0]]
+        return selected.filter(screen => screen && root.outputSettings[screen.name]?.enabled !== false)
+    }
+    onVisibleDockScreensChanged: {
+        const previous = root.preparedDockScreens
+        const visible = root.visibleDockScreens
+        root.preparedDockScreens = Quickshell.screens.filter(screen => visible.includes(screen) || previous.includes(screen))
+    }
+
     Variants {
-        model: (root.settingsReady && root.dockEnabled) ? Quickshell.screens : []
+        model: (root.settingsReady && root.dockEnabled) ? root.preparedDockScreens : []
 
         PanelWindow {
             id: win
@@ -813,7 +830,7 @@ Scope {
             readonly property int windowHeight: Math.ceil(margin + bgHeight + iconSize * (effMag - 1) + 72 + root.menuRoom)
             readonly property real totalW0: Math.max(0, root.appCount * (iconSize + root.spacing) + root.sepCount * (root.sepWidth + root.spacing) - root.spacing)
 
-            visible: output.enabled !== false && (root.monitor === "" || modelData.name === (root.runtimeMonitor || root.monitor) || (!Quickshell.screens.some(s => s.name === (root.runtimeMonitor || root.monitor)) && modelData === Quickshell.screens[0]))
+            visible: root.visibleDockScreens.includes(modelData)
 
             anchors { left: true; right: true; bottom: true }
             implicitHeight: win.windowHeight
