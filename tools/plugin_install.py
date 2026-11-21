@@ -85,9 +85,6 @@ def main():
         shutil.copy2(app/name,backup/name)
     helper=app/'config_store.py'
     if helper.exists():shutil.copy2(helper,backup/'config_store.py')
-    shader = 'material-icon.frag.qsb'
-    refuse_symlink(app/shader)
-    replacements[shader] = (ROOT/'app/MacDock'/shader).read_bytes()
     replacements['config_store.py']=(ROOT/'app/MacDock/config_store.py').read_bytes()
     runtime=(ROOT/'tools/runtime.py').read_bytes()
     installed_runtime=app/'runtime.py'
@@ -114,6 +111,7 @@ def main():
     subprocess.run(['noctalia','plugins','lint',str(staged_plugin)],check=True)
     staged_app=stage/'dock'
     shutil.copytree(app,staged_app)
+    (staged_app/'material-icon.frag.qsb').unlink(missing_ok=True)
     for name,content in replacements.items():(staged_app/name).write_bytes(content)
     formatter=shutil.which('qmlformat') or '/usr/lib/qt6/bin/qmlformat'
     for file in staged_app.glob('*.qml'):

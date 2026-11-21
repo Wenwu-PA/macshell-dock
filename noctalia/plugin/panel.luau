@@ -146,8 +146,7 @@ function render()
             end})}),
         slider("Icon Size","iconSize",24,128,1),
         slider("Icon Spacing","spacing",0,40,1),
-        slider("Background Opacity","glassOpacity",0,1,.01),
-        toggle(noctalia.tr("materialIconTint"),"materialIconTint")
+        slider("Background Opacity","glassOpacity",0,1,.01)
     }))
 end
 

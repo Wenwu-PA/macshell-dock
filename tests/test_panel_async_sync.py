@@ -17,7 +17,7 @@ local reads,writes={},{}
 local tree
 ui=setmetatable({}, {__index=function(_,kind)return function(props,children)props.kind=kind;props.children=children;return props end end})
 panel={render=function(t)tree=t end}
-noctalia={setUpdateInterval=function()end,pluginDir=function()return '.'end,log=function()end,tr=function()return 'Material App Icons' end,
+noctalia={setUpdateInterval=function()end,pluginDir=function()return '.'end,log=function()end,
  outputs=function()return {{name='A',width=2560,height=1440}}end,json={encode=function(v)return v end,decode=function(v)return v end}}
 noctalia.runAsync=function(args,callback)
  local action=args[3]
@@ -75,12 +75,6 @@ end
 for label,key in pairs({['Enable Dock']='enabled',['Autostart']='automatic'})do
  toggle(tree,label).onChange(false);finishWrite();finishRead();assert(cfg[key]==false and toggle(tree,label).checked==false)
 end
-local material=toggle(tree,'Material App Icons')
-assert(material.checked==false)
-material.onChange(true);finishWrite();finishRead()
-assert(cfg.materialIconTint==true and toggle(tree,'Material App Icons').checked==true)
-toggle(tree,'Material App Icons').onChange(false);finishWrite();finishRead()
-assert(cfg.materialIconTint==false and toggle(tree,'Material App Icons').checked==false)
 find(tree,'display-picker').onChange(1);finishWrite();finishRead();assert(cfg.monitor=='A')
 
 -- Errors revert the draft, show failure, and do not claim Saved.

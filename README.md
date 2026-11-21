@@ -70,12 +70,6 @@ On Noctalia 5.4.1 the legacy global colorization switch is used. Selecting a col
 enabling Dock icon colorization leaves the original full-color app icons unchanged.
 Palette and light/dark changes propagate while the plugin service is running and color sync is enabled.
 
-Enable **Material App Icons** at the bottom of the MacDock Control panel for a multi-tone icon
-palette. Shaded areas follow Material Widgets' blur transparency and true black when enabled.
-Otherwise they use Noctalia's surface color and the Dock's **Background Opacity** (20–80%).
-Details use Noctalia's secondary, tertiary and primary colors.
-This optional mode updates with the palette and takes precedence over the single-color tint.
-
 The **Apply Noctalia Dock** button beside **Restart Dock** copies the compatible global Noctalia
 Dock settings once: icon size/spacing, opacity, radius, magnification, running apps and hide mode.
 It does **not** enable the stock Noctalia Dock or replace MacDock pins, monitor preference,
@@ -83,7 +77,7 @@ autostart, enabled state or custom icons. An import backup is created under
 `$XDG_STATE_HOME/macdock/import-backups/`. A separate **Undo Noctalia** button restores
 the Dock values from before the first Apply, preserving unrelated settings and pins. Multiple
 Apply clicks share the same baseline; one Undo cancels the entire import session, including
-automatic single-color tint. Apply enables that sync again. The Material App Icons toggle is independent.
+automatic Noctalia icon tint (restoring full-color icons). Apply enables color sync again.
 Undo also works after reopening the panel. Later Noctalia Dock edits require another Apply click.
 
 The plugin also starts its owned `macdock.service` after each graphical login when **Enable Dock**

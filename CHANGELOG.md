@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Add optional Material app icons with live Noctalia accents and translucent shading.
+- Remove the Material app icon mode and clean up its installed shader and settings on update.
 - Support updating MacDock Control on Noctalia 5.6.0.
 
 - Split **Apply Noctalia** and **Undo Noctalia** into separate controls.

@@ -23,7 +23,7 @@ ui=setmetatable({}, {__index=function(_,kind) return function(props,children) pr
 panel={render=function(value) tree=value end}
 noctalia={getConfig=function(k)assert(cfg[k]~=nil,"undeclared setting: "..k);return cfg[k] end,setUpdateInterval=function()end,
  outputs=function()return {{name='A',width=2560,height=1440}}end,
- pluginDir=function()return '.' end,log=function()end,openSettings=function()end,tr=function(key)return key end,
+ pluginDir=function()return '.' end,log=function()end,openSettings=function()end,
  togglePanel=function(id)assert(id=='wenwu/macdock:control');toggles=toggles+1 end,
  json={encode=function(v)return v end,decode=function(v)return v end}}
 noctalia.runAsync=function(args,callback)

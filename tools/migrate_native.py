@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app/MacDock'))
 
-REMOVED={'barMode','barNames','barOpacity','barRadius','outputIconSize','outputMagnification','outputMargin','outputEnabled','outputLiquid','outputHideMode','effectMode','unified','unifiedOpacity','glassBlur','glassLiquid','glassRim','glassGrain','glassDispersion','glassTint','glassDebug','glassLive','shaderQuality','wallpaperPath'}
+REMOVED={'barMode','barNames','barOpacity','barRadius','outputIconSize','outputMagnification','outputMargin','outputEnabled','outputLiquid','outputHideMode','effectMode','unified','unifiedOpacity','glassBlur','glassLiquid','glassRim','glassGrain','glassDispersion','glassTint','glassDebug','glassLive','shaderQuality','wallpaperPath','materialIconTint','materialIconPalette'}
 
 def migrate(path):
     if not path.exists():return None

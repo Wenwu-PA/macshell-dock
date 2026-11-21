@@ -40,11 +40,7 @@ function update()
         dark=noctalia.isDarkMode(), accent=noctalia.getColor("primary"),
         background=noctalia.getColor("surface"), outputs=noctalia.outputs(),
         iconColorize=colorize, iconColorizeByMonitor=byMonitor,
-        iconColor=iconColor(),
-        materialIconPalette={
-            surface=noctalia.getColor("surface"), primary=noctalia.getColor("primary"),
-            secondary=noctalia.getColor("secondary"), tertiary=noctalia.getColor("tertiary")
-        }
+        iconColor=iconColor()
     }
     local payload = noctalia.json.encode(request)
     -- Helper reads existing JSON on each service tick; unchanged writes are suppressed.
