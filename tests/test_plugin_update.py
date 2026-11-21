@@ -61,15 +61,17 @@ class PluginUpdate(unittest.TestCase):
      self.assertIn(('systemctl','--user','reset-failed','macdock.service'),calls)
      self.assertEqual((app/'MacDock.qml').read_bytes(),(ROOT/'app/MacDock/MacDock.qml').read_bytes())
      self.assertTrue((target/'widget.luau').exists())
+     self.assertEqual((app/'material-icon.frag.qsb').read_bytes(),(ROOT/'app/MacDock/material-icon.frag.qsb').read_bytes())
  def test_update_includes_helpers(self):self.run_update()
  def test_update_replaces_leaking_runtime(self):self.run_update(leaked_runtime=True)
  def test_unloaded_unit_does_not_abort_update(self):self.run_update(reset_unloaded=True)
  def test_unloaded_unit_does_not_abort_rollback(self):self.run_update(reset_unloaded=True,runtime_failure=True)
  def test_5_5_0_plugin_update(self):self.run_update(noctalia_version='Noctalia 5.5.0')
+ def test_5_6_0_plugin_update(self):self.run_update(noctalia_version='noctalia v5.6.0 (5.6.0-1-dirty)')
  def test_5_4_1_without_prefix(self):self.run_update(noctalia_version='Noctalia 5.4.1')
  def test_unrecognized_version_fails_before_mutation(self):
-  with self.assertRaisesRegex(RuntimeError,'Unsupported Noctalia version: .*5.6.0'):
-   m.validate_noctalia_version('noctalia v5.6.0')
+  with self.assertRaisesRegex(RuntimeError,'Unsupported Noctalia version: .*5.7.0'):
+   m.validate_noctalia_version('noctalia v5.7.0')
  def test_failed_enable_restores_previous_installation(self):self.run_update(fail=True)
 
  def test_reviewed_previous_native_version_updates(self):self.run_update(previous=True)

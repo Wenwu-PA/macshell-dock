@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add optional Material app icons with live Noctalia accents and translucent shading.
+- Support updating MacDock Control on Noctalia 5.6.0.
+
 - Split **Apply Noctalia** and **Undo Noctalia** into separate controls.
   Repeated imports retain one original snapshot; Undo restores it in a single
   click and suspends icon-color sync until the next Apply.

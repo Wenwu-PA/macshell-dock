@@ -21,7 +21,7 @@ A verified desktop screenshot is not available yet. No mockup is presented as a 
 
 - Linux with Hyprland/Wayland; Quickshell 0.3.2 and Python 3.11+.
 - Qt 6 Quick, Quick Effects and Multimedia (provided through your distribution's Quickshell dependencies).
-- Noctalia 5.4.1 or 5.5.0 / Plugin API 42 for the optional control integration.
+- Noctalia 5.4.1, 5.5.0 or 5.6.0 / Plugin API 42 for the optional control integration.
 - `inotify-tools`, `xdg-utils`, user systemd; an installed XDG icon theme.
 - Native blur requires compositor support for `ext-background-effect-v1` and enabled compositor blur.
 
@@ -64,11 +64,17 @@ The compact panel is the only custom settings UI; plugin Settings has no duplica
 
 ### Noctalia icon colors and reversible Dock import
 
-While Noctalia color sync is active, MacDock follows **Dock → Effects → Colorize App Icons** (Noctalia 5.5.0) and
+While Noctalia color sync is active, MacDock follows **Dock → Effects → Colorize App Icons** (Noctalia 5.5.0 and 5.6.0) and
 **Appearance → Interface → App Icon Color** palette role (including `primary_container`).
 On Noctalia 5.4.1 the legacy global colorization switch is used. Selecting a color without
 enabling Dock icon colorization leaves the original full-color app icons unchanged.
 Palette and light/dark changes propagate while the plugin service is running and color sync is enabled.
+
+Enable **Material App Icons** at the bottom of the MacDock Control panel for a multi-tone icon
+palette. Shaded areas follow Material Widgets' blur transparency and true black when enabled.
+Otherwise they use Noctalia's surface color and the Dock's **Background Opacity** (20–80%).
+Details use Noctalia's secondary, tertiary and primary colors.
+This optional mode updates with the palette and takes precedence over the single-color tint.
 
 The **Apply Noctalia Dock** button beside **Restart Dock** copies the compatible global Noctalia
 Dock settings once: icon size/spacing, opacity, radius, magnification, running apps and hide mode.
@@ -77,7 +83,7 @@ autostart, enabled state or custom icons. An import backup is created under
 `$XDG_STATE_HOME/macdock/import-backups/`. A separate **Undo Noctalia** button restores
 the Dock values from before the first Apply, preserving unrelated settings and pins. Multiple
 Apply clicks share the same baseline; one Undo cancels the entire import session, including
-automatic Noctalia icon tint (restoring full-color icons). Apply enables color sync again.
+automatic single-color tint. Apply enables that sync again. The Material App Icons toggle is independent.
 Undo also works after reopening the panel. Later Noctalia Dock edits require another Apply click.
 
 The plugin also starts its owned `macdock.service` after each graphical login when **Enable Dock**
@@ -128,7 +134,7 @@ See [troubleshooting and recovery](docs/TROUBLESHOOTING.md).
 - Native blur intensity follows compositor settings; MacDock does not change global blur settings.
 - Some advanced preferences are JSON-only; Control deliberately has no scrolling or secondary editor pages.
 - No screenshot, live wallpaper capture or custom optical shader is used.
-- Installer version validation accepts Noctalia 5.4.1 and 5.5.0 with Plugin API 42; live 5.5.0 graphical behavior still requires acceptance testing.
+- Installer version validation accepts Noctalia 5.4.1, 5.5.0 and 5.6.0 with Plugin API 42.
 
 ## Development
 

@@ -100,6 +100,35 @@ class NoctaliaDockImport(unittest.TestCase):
                 self.assertEqual(settings['iconSize'], 65)
                 self.assertEqual(pins.read_text(), '["org.telegram.desktop"]')
 
+    def test_material_icon_palette_updates_independently_of_monochrome_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = Path(tmp) / 'config'
+            target = config / 'macdock/settings.json'
+            target.parent.mkdir(parents=True)
+            target.write_text(json.dumps({'dockEnabled': False, 'automatic': False, 'noctaliaDockColorSync': False}))
+            env = dict(os.environ, XDG_CONFIG_HOME=str(config), XDG_STATE_HOME=str(Path(tmp) / 'state'))
+
+            def run(action, payload):
+                result = subprocess.run(
+                    [sys.executable, str(ROOT / 'bridge/bridge.py'), action, json.dumps(payload)],
+                    env=env, capture_output=True, text=True, check=True,
+                )
+                return json.loads(result.stdout) if result.stdout else None
+
+            self.assertFalse(run('settings', {})['materialIconTint'])
+            self.assertTrue(run('set', {'materialIconTint': True})['value'])
+            palette = {'surface': '#191605', 'secondary': '#ccb779', 'tertiary': '#b6cb98', 'primary': '#e2c578'}
+            run('sync', {'materialIconPalette': palette})
+            self.assertEqual(json.loads(target.read_text())['materialIconPalette'], palette)
+            run('sync', {'materialIconPalette': {**palette, 'tertiary': 'invalid'}})
+            self.assertEqual(json.loads(target.read_text())['materialIconPalette'], palette)
+            palette['primary'] = '#aaccee'
+            run('sync', {'materialIconPalette': palette})
+            saved = json.loads(target.read_text())
+            self.assertEqual(saved['materialIconPalette'], palette)
+            self.assertTrue(saved['materialIconTint'])
+            self.assertFalse(run('set', {'materialIconTint': False})['value'])
+
     def test_invalid_import_cannot_modify_file(self):
         with self.assertRaisesRegex(ValueError, 'No compatible'):
             bridge.noctalia_dock_patch({'pinned': ['firefox']})

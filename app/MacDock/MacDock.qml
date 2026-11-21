@@ -113,6 +113,50 @@ Scope {
     property bool iconTint: false
     property string iconTintColor: "#0a84ff"
     property real iconTintStrength: 1.0
+    property bool materialIconTint: false
+    property var materialIconPalette: null
+    readonly property bool materialIconsActive: materialIconTint && !!materialIconPalette
+    property var widgetBackdrop: null
+    readonly property real materialIconOpacity: widgetBackdrop
+        ? 1 - widgetBackdrop.transparency / 100 : Math.max(0.2, Math.min(0.8, glassOpacity))
+
+    FileView {
+        path: root.materialIconTint ? root.xdgConfigDir + "/material-widgets-companion/illogical-impulse/config.json" : ""
+        preload: true
+        watchChanges: root.materialIconTint
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const background = JSON.parse(text())?.background;
+                const transparency = background?.materialWidgetsBlurTransparency;
+                root.widgetBackdrop = background?.materialWidgetsBlur === true && Number.isFinite(transparency)
+                    ? { transparency: Math.max(20, Math.min(80, transparency)), pureBlack: background.materialWidgetsPureBlack === true }
+                    : null;
+            } catch (error) {
+                // Keep the last valid backdrop while Material Widgets saves preferences.
+            }
+        }
+        onLoadFailed: root.widgetBackdrop = null
+    }
+
+    component MaterialIcon: ShaderEffect {
+        required property Image iconImage
+        property bool pressed: false
+        property variant source: iconImage
+        property color surfaceTone: root.dockDark && root.widgetBackdrop?.pureBlack
+            ? "#000000" : (root.materialIconPalette?.surface ?? "#202023")
+        property color secondaryTone: root.materialIconPalette?.secondary ?? "#c7c0b8"
+        property color tertiaryTone: root.materialIconPalette?.tertiary ?? "#b6cb98"
+        property color primaryTone: root.materialIconPalette?.primary ?? "#e2c578"
+        property real surfaceOpacity: root.materialIconOpacity
+        property real pressBrightness: pressed ? 0.7 : 1.0
+        x: iconImage.x + (iconImage.width - width) / 2
+        y: iconImage.y + (iconImage.height - height) / 2
+        width: iconImage.paintedWidth
+        height: iconImage.paintedHeight
+        fragmentShader: Qt.resolvedUrl("material-icon.frag.qsb")
+    }
     readonly property var tintChoices: [
         { name: "Blue",     c: "#0a84ff" }, { name: "Purple", c: "#bf5af2" }, { name: "Pink",  c: "#ff375f" },
         { name: "Red",      c: "#ff453a" }, { name: "Orange", c: "#ff9f0a" }, { name: "Yellow", c: "#ffd60a" },
@@ -137,7 +181,8 @@ Scope {
     readonly property real magRadius: (iconSize + spacing) * magnificationRadius
     readonly property int menuRoom: 300
     readonly property int windowHeight: Math.ceil(margin + bgHeight + iconSize * (effMag - 1) + 72 + menuRoom)
-    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/macdock"
+    readonly property string xdgConfigDir: Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config"
+    readonly property string configDir: xdgConfigDir + "/macdock"
 
     property var items: []
     property int appCount: 0
@@ -274,7 +319,7 @@ Scope {
         if (!o || typeof o !== "object") return;
         originalSettings = o;
         var keys = ["tintMode", "backgroundTint", "iconOverrides", "borderWidth", "borderOpacity", "shadowStrength", "magnificationRadius", "animationSpeed", "showRunning", "reserveSpace", "layerMode", "groupWindows", "outputSettings", "dockEnabled", "settingsEnabled", "desktopIcons", "desktopIconSize", "iconSize", "magnification", "magnificationEnabled", "spacing", "margin", "cornerRadius",
-                    "darkMode", "appearanceMode", "glassOpacity", "accent", "fontFamily", "hideMode", "hideDelay", "monitor", "runtimeMonitor",
+                    "darkMode", "appearanceMode", "glassOpacity", "accent", "fontFamily", "hideMode", "hideDelay", "monitor", "runtimeMonitor", "materialIconTint", "materialIconPalette",
                     "showTrash", "showLabels", "showIndicators", "bounceOnLaunch", "showThumbs", "windowCapture", "iconTint", "iconTintColor", "iconTintStrength"];
         for (var i = 0; i < keys.length; i++) {
             if (o[keys[i]] === undefined) continue;
@@ -910,12 +955,19 @@ Scope {
                     y: offY + ui.tearY - height * (isWin ? grabFy : 0.5)
                     scale: zoom
                     rotation: isWin ? 0 : wob
+                    readonly property bool materialIcon: root.materialIconsActive && ui.tearItem?.kind === "app" && !ui.tearItem.special
                     Image {
-                        visible: !tearGhost.isWin
+                        id: ghostIcon
+                        visible: !tearGhost.isWin && !tearGhost.materialIcon
                         anchors.fill: parent
                         source: ui.tearSrc
                         sourceSize: Qt.size(256, 256)
+                        fillMode: tearGhost.materialIcon ? Image.PreserveAspectFit : Image.Stretch
                         smooth: true; mipmap: true
+                    }
+                    MaterialIcon {
+                        visible: tearGhost.materialIcon
+                        iconImage: ghostIcon
                     }
                     RectangularShadow {
                         visible: tearGhost.isWin
@@ -1348,6 +1400,8 @@ Scope {
                                 required property int index
                                 readonly property var modelData: root.itemMap[key] || ({ kind: "sep", key: key, nA: 0, nS: 0 })
                                 readonly property bool isSep: modelData.kind === "sep"
+                                readonly property bool materialIcon: root.materialIconsActive && !modelData.special
+                                    && (modelData.kind === "app" || modelData.kind === "win")
                                 readonly property bool canDrag: !isSep && ((modelData.pinned === true && !modelData.special) || modelData.special === "apps")
                                 readonly property bool torn: ui.tearing && ui.tearItem && !isSep && ui.tearItem.key === modelData.key
                                 opacity: (torn ? 0.3 : (isDragged ? 0.92 : 1)) * (leavingCell ? appear : 1)
@@ -1430,7 +1484,7 @@ Scope {
                                     asynchronous: true
                                 }
                                 MultiEffect {
-                                    visible: !cell.isSep && !cell.thumbReady
+                                    visible: !cell.isSep && !cell.thumbReady && !cell.materialIcon
                                     source: img
                                     anchors.fill: img
                                     shadowEnabled: true
@@ -1444,6 +1498,11 @@ Scope {
                                     brightness: (ma.pressed ? -0.3 : 0.0) + (root.iconTint ? 0.14 * root.iconTintStrength : 0.0)
                                     contrast: root.iconTint ? 0.04 * root.iconTintStrength : 0.0
                                     colorizationColor: root.iconTintColor
+                                }
+                                MaterialIcon {
+                                    visible: cell.materialIcon && !cell.thumbReady
+                                    iconImage: img
+                                    pressed: ma.pressed
                                 }
 
                                 // ── window thumbnail (same box as the icon, so magnification just works) ──
@@ -1491,7 +1550,7 @@ Scope {
                                 // small app icon in the corner, so you can tell which app the window belongs to
                                 Image {
                                     id: badge
-                                    visible: cell.thumbReady
+                                    visible: cell.thumbReady && !cell.materialIcon
                                     width: img.width * 0.46
                                     height: width
                                     x: img.x + img.width - width + 3
@@ -1502,6 +1561,11 @@ Scope {
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
                                     mipmap: true
+                                }
+
+                                MaterialIcon {
+                                    visible: cell.thumbReady && cell.materialIcon
+                                    iconImage: badge
                                 }
 
                                 Rectangle {

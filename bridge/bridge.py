@@ -85,6 +85,13 @@ def adapt(request):
         out['iconTint']=enabled
         out['iconTintColor']=color
         out['iconTintStrength']=1.0
+    palette = request.get('materialIconPalette')
+    roles = ('surface', 'primary', 'secondary', 'tertiary')
+    if isinstance(palette, dict) and all(
+        isinstance(palette.get(role), str) and re.fullmatch('#[0-9a-fA-F]{6}', palette[role])
+        for role in roles
+    ):
+        out['materialIconPalette'] = {role: palette[role] for role in roles}
     if 'iconOverrides' in c:
         import options
         out.update(options.optional({'iconOverrides':c['iconOverrides']},{}))
@@ -129,7 +136,7 @@ def main():
         request=json.loads(sys.argv[2])
         if request.get('confirm') is not True:raise ValueError('Reset requires explicit confirmation')
         import settings_store
-        keys=('iconSize','spacing','glassOpacity','cornerRadius','magnificationEnabled','magnification','animationSpeed','hideMode','monitor','noctaliaDockColorSync')
+        keys=('iconSize','spacing','glassOpacity','cornerRadius','magnificationEnabled','magnification','animationSpeed','hideMode','monitor','noctaliaDockColorSync','materialIconTint')
         backup=state/'reset-backups'/(datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'.json')
         atomic_merge(config/'macdock/settings.json',{k:settings_store.DEFAULTS[k] for k in keys},backup=backup)
         print(json.dumps({'saved':True,'backup':str(backup),'settings':settings_store.read(config/'macdock/settings.json')}))
@@ -165,7 +172,7 @@ def main():
                 if int(value)!=value:raise ValueError('Expected integer')
                 value=int(value)
             else:value=float(value)
-        elif key in ('enabled','automatic','magnificationEnabled','showRunning','showThumbs'):
+        elif key in ('enabled','automatic','magnificationEnabled','showRunning','showThumbs','materialIconTint'):
             if type(value) is not bool:raise ValueError('Expected boolean')
         elif key in ('spacing','cornerRadius','animationSpeed'):
             lo,hi={'spacing':(0,40),'cornerRadius':(0,80),'animationSpeed':(.25,3)}[key]
@@ -236,7 +243,7 @@ def main():
         patch=adapt(request)
         errors=[]
         try:
-            atomic_merge(config/'macdock/settings.json',{k:v for k,v in patch.items() if k in ('runtimeMonitor','darkMode','appearanceMode','tintMode','backgroundTint','dockStyle','outputSettings','iconTint','iconTintColor','iconTintStrength')},respect_color_sync=True)
+            atomic_merge(config/'macdock/settings.json',{k:v for k,v in patch.items() if k in ('runtimeMonitor','darkMode','appearanceMode','tintMode','backgroundTint','dockStyle','outputSettings','iconTint','iconTintColor','iconTintStrength','materialIconPalette')},respect_color_sync=True)
             import icon_theme
             icon_theme.apply(request['config'].get('iconTheme',''),config/'quickshell/MacDock/shell.qml',state/'theme-backups')
             # The ownership marker survives logout. It must not suppress a new

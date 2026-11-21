@@ -11,7 +11,7 @@ import sys
 import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 
-SUPPORTED_NOCTALIA_VERSIONS = {(5, 4, 1), (5, 5, 0)}
+SUPPORTED_NOCTALIA_VERSIONS = {(5, 4, 1), (5, 5, 0), (5, 6, 0)}
 # Reviewed previous launcher: inheritable flock leaked into Dock-launched apps.
 REVIEWED_PREVIOUS_RUNTIME_HASHES = {
     '19a405cc5ef1b92e50529687bf5a6a2d8c2b5fd5cec0941b8e8390e3e8de9fd1',
@@ -24,7 +24,7 @@ def validate_noctalia_version(output):
     if found not in SUPPORTED_NOCTALIA_VERSIONS:
         raise RuntimeError(
             'Unsupported Noctalia version: ' + output.strip()
-            + ' (supported: 5.4.1, 5.5.0; no files changed)'
+            + ' (supported: 5.4.1, 5.5.0, 5.6.0; no files changed)'
         )
 
 def refuse_symlink(path):
@@ -85,6 +85,9 @@ def main():
         shutil.copy2(app/name,backup/name)
     helper=app/'config_store.py'
     if helper.exists():shutil.copy2(helper,backup/'config_store.py')
+    shader = 'material-icon.frag.qsb'
+    refuse_symlink(app/shader)
+    replacements[shader] = (ROOT/'app/MacDock'/shader).read_bytes()
     replacements['config_store.py']=(ROOT/'app/MacDock/config_store.py').read_bytes()
     runtime=(ROOT/'tools/runtime.py').read_bytes()
     installed_runtime=app/'runtime.py'

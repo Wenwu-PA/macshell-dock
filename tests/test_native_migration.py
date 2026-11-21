@@ -17,4 +17,7 @@ class MigrationTests(unittest.TestCase):
   self.assertFalse(any(k.startswith('bar') or k in ('unified','liquid','effectMode','shaderQuality') for k in config))
   out=bridge.adapt({'config':config,'dark':False,'background':'#ffffff'})
   self.assertEqual(out['dockStyle'],'native');self.assertEqual(out['backgroundTint'],'#ffffff')
-  self.assertFalse(any('ShaderEffect' in p.read_text() for p in (root/'app/MacDock').glob('*.qml')))
+  dock=(root/'app/MacDock/MacDock.qml').read_text()
+  self.assertIn('BackgroundEffect.blurRegion: nativeBlurRegion',dock)
+  self.assertEqual(dock.count('ShaderEffect {'),1)
+  self.assertIn('component MaterialIcon: ShaderEffect {',dock)
