@@ -2,6 +2,13 @@
 
 ## 0.1.4 — pending live acceptance
 
+- Audit Noctalia 5.7.0's cumulative API 3–60 while retaining Plugin API 42 and
+  compatibility with 5.4.1, 5.5.0 and 5.6.0.
+- Validate staged plugin registration with the installed host before replacing
+  files; fail before backups when the user systemd bus is inaccessible.
+- Refresh panel monitor metadata from output snapshots: onOutputsChanged belongs
+  to services, and stale asynchronous metadata must not overwrite newer geometry.
+
 - Resolve application icons asynchronously from XDG desktop entries, active theme
   inheritance and hicolor, including user/system Flatpak exports absent from XDG_DATA_DIRS.
 - Preserve user desktop overrides and explicit custom icons; reject ambiguous class aliases.

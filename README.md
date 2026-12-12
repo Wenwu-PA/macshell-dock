@@ -21,7 +21,7 @@ A verified desktop screenshot is not available yet. No mockup is presented as a 
 
 - Linux with Hyprland/Wayland; Quickshell 0.3.2 and Python 3.11+.
 - Qt 6 Quick, Quick Effects and Multimedia (provided through your distribution's Quickshell dependencies).
-- Noctalia 5.4.1, 5.5.0 or 5.6.0 / Plugin API 42 for the optional control integration.
+- Noctalia 5.4.1, 5.5.0, 5.6.0 or 5.7.0 / Plugin API 42 for the optional control integration.
 - `inotify-tools`, `xdg-utils`, user systemd; an installed XDG icon theme.
 - Native blur requires compositor support for `ext-background-effect-v1` and enabled compositor blur.
 
@@ -64,7 +64,7 @@ The compact panel is the only custom settings UI; plugin Settings has no duplica
 
 ### Noctalia icon colors and reversible Dock import
 
-While Noctalia color sync is active, MacDock follows **Dock → Effects → Colorize App Icons** (Noctalia 5.5.0 and 5.6.0) and
+While Noctalia color sync is active, MacDock follows **Dock → Effects → Colorize App Icons** (Noctalia 5.5.0, 5.6.0 and 5.7.0) and
 **Appearance → Interface → App Icon Color** palette role (including `primary_container`).
 On Noctalia 5.4.1 the legacy global colorization switch is used. Selecting a color without
 enabling Dock icon colorization leaves the original full-color app icons unchanged.
@@ -128,7 +128,7 @@ See [troubleshooting and recovery](docs/TROUBLESHOOTING.md).
 - Native blur intensity follows compositor settings; MacDock does not change global blur settings.
 - Some advanced preferences are JSON-only; Control deliberately has no scrolling or secondary editor pages.
 - No screenshot, live wallpaper capture or custom optical shader is used.
-- Installer version validation accepts Noctalia 5.4.1, 5.5.0 and 5.6.0 with Plugin API 42.
+- Installer version validation accepts Noctalia 5.4.1, 5.5.0, 5.6.0 and 5.7.0 with Plugin API 42.
 
 ## Development
 

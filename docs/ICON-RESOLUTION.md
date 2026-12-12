@@ -72,7 +72,9 @@ measurable without access to the user's service/session.
 
 ## Remaining live acceptance
 
-1. Run `./install.sh --plugin-update` in the real Noctalia/Hyprland session. It must
+1. Run `./install.sh --plugin-update` in the real Noctalia/Hyprland session.
+   Noctalia 5.7.0 host compatibility has since been audited; see
+   [the compatibility report](NOCTALIA-5.7-COMPATIBILITY.md). It must
    pass readiness and installed-file checks, or restore the complete previous Dock.
 2. Verify icons for Nadare, Zen, Waywallen, Steam, Luciole and installed KDE/GTK,
    Wine/Proton apps, including custom icon overrides; verify a single Dock process.
@@ -83,8 +85,9 @@ measurable without access to the user's service/session.
    theme. Confirm icons refresh within ten seconds and inspect the service journal.
 5. Measure idle CPU/RAM/GPU before and after under the same workload.
 
-The workaround is intentionally still present. The installed Dock was not updated: its Noctalia is now 5.7.0, which the installer
-rejects before making changes (the supported range is 5.4.1–5.6.0). Its directories are read-only and the user systemd bus is inaccessible here.
+The workaround is intentionally still present. The initial installation attempt was rejected because Noctalia 5.7.0 was not yet
+allowed. The compatibility follow-up adds audited 5.7.0 support; installation is
+still pending access to the actual user IPC sockets and installation directories.
 A production GitHub Release must wait for these live installation checks.
 
 ## Primary references

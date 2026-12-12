@@ -2,6 +2,8 @@
 
 Prepared source update; not yet accepted in the installed Hyprland session.
 
+- Audited Noctalia 5.7.0/API 60 host compatibility while retaining minimum API 42.
+- Staged host-registration checks and corrected monitor hotplug metadata refresh.
 - Shared asynchronous icon resolver for native and exported applications.
 - Active-theme inheritance, hicolor and Flatpak export fallback without global
   environment changes or per-application hardcoding.

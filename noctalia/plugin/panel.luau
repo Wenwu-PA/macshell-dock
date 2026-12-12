@@ -84,12 +84,32 @@ save = function(key, value)
     end
 end
 local displayMetadata = {}
+local displaySignature = ""
+local displayReading = false
 local function refreshDisplays()
-    run("monitors",{},function(result)
+    if displayReading then return end
+    displayReading=true
+    local signature=displaySignature
+    local accepted=run("monitors",{},function(result)
+        displayReading=false
+        if signature~=displaySignature then refreshDisplays();return end
         local ok,data=pcall(noctalia.json.decode,result.stdout or "")
-        if ok and result.exitCode==0 then displayMetadata=data end
+        if ok and result.exitCode==0 and type(data)=="table" then displayMetadata=data end
         render()
     end)
+    if not accepted then displayReading=false;noctalia.log("Could not refresh display metadata") end
+end
+local function refreshOutputGeometry()
+    -- onOutputsChanged is a service callback, not a panel callback in 5.4.1–5.7.0.
+    -- Reuse the panel's existing update tick; do not add a polling process/timer.
+    local geometry={}
+    for _,output in ipairs(noctalia.outputs()) do
+        table.insert(geometry,{output.name,output.description,output.width,output.height,output.scale,output.x,output.y})
+    end
+    local signature=noctalia.json.encode(geometry)
+    if signature~=displaySignature then
+        displaySignature=signature;displayMetadata={};refreshDisplays()
+    end
 end
 local function displays()
     local names, labels = {"@auto"}, {"Auto"}
@@ -200,6 +220,7 @@ function stopDock() control("stop") end
 function restartDock() control("restart") end
 
 function update()
+    refreshOutputGeometry()
     config()
 
     if busy or polling then return end
@@ -216,7 +237,7 @@ function update()
     end) then polling = false; process = "Error" end
 end
 function onOpen(_context)
-    drafts={};revision=revision+1;config(true);render();update();refreshDisplays()
+    drafts={};revision=revision+1;displaySignature="";config(true);render();update()
     run("blur-status",{},function(result)
         local ok,data=pcall(noctalia.json.decode,result.stdout or "")
         if ok and result.exitCode==0 then nativeDetail=data.state=="Supported" and "Native Blur · Available" or "Native Blur · Unavailable";noctalia.log(tostring(data.reason))
@@ -225,5 +246,5 @@ function onOpen(_context)
     end)
 end
 function onConfigChanged() end
-function onOutputsChanged() displayMetadata={};render();refreshDisplays() end
+function onOutputsChanged() displaySignature="";refreshOutputGeometry();render() end
 config()

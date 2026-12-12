@@ -11,7 +11,7 @@ import sys
 import tempfile
 ROOT=Path(__file__).resolve().parents[1]
 
-SUPPORTED_NOCTALIA_VERSIONS = {(5, 4, 1), (5, 5, 0), (5, 6, 0)}
+SUPPORTED_NOCTALIA_VERSIONS = {(5, 4, 1), (5, 5, 0), (5, 6, 0), (5, 7, 0)}
 # Reviewed previous launcher: inheritable flock leaked into Dock-launched apps.
 REVIEWED_PREVIOUS_RUNTIME_HASHES = {
     '19a405cc5ef1b92e50529687bf5a6a2d8c2b5fd5cec0941b8e8390e3e8de9fd1',
@@ -28,12 +28,33 @@ def validate_noctalia_version(output):
     if found not in SUPPORTED_NOCTALIA_VERSIONS:
         raise RuntimeError(
             'Unsupported Noctalia version: ' + output.strip()
-            + ' (supported: 5.4.1, 5.5.0, 5.6.0; no files changed)'
+            + ' (supported: 5.4.1, 5.5.0, 5.6.0, 5.7.0; no files changed)'
         )
 
 def refuse_symlink(path):
     for part in (path,*path.parents):
         if part.is_symlink():raise RuntimeError('Refusing to overwrite symlink: '+str(part))
+
+def validate_plugin_registration(staged_plugin, stage):
+    """Ask the installed host to resolve the staged API-42 entries in isolation."""
+    probe = stage/'registration-probe'
+    data = probe/'data'
+    shutil.copytree(staged_plugin, data/'noctalia/plugins/macdock')
+    env = dict(os.environ, XDG_DATA_HOME=str(data), NOCTALIA_DATA_HOME=str(data),
+               XDG_CONFIG_HOME=str(probe/'config'), XDG_STATE_HOME=str(probe/'state'),
+               NOCTALIA_CONFIG_HOME=str(probe/'config'), NOCTALIA_STATE_HOME=str(probe/'state'),
+               XDG_CACHE_HOME=str(probe/'cache'), NOCTALIA_CACHE_HOME=str(probe/'cache'))
+    for lane in ('start', 'center', 'end'):
+        candidate = probe/'candidate.toml'
+        candidate.write_text('[plugins]\nenabled=["wenwu/macdock"]\n'
+            '[widget.macdock_control]\ntype="wenwu/macdock:widget"\ncapsule=true\n'
+            '[bar.default]\n'+lane+'=["macdock_control"]\n'
+            '[[bar.default.capsule_group]]\nid="dock_controls"\nmembers=["macdock_control"]\n')
+        result = subprocess.run(['noctalia','config','validate',str(candidate)],
+            env=env,capture_output=True,text=True,timeout=20)
+        report=result.stdout+result.stderr
+        if result.returncode or any(marker in report.lower() for marker in ('unrecognized widget','incompatible plugin api','[warn]','warning:')):
+            raise RuntimeError('Staged Noctalia registration failed ('+lane+'): '+report)
 
 def main():
     mode=sys.argv[1]
@@ -42,6 +63,8 @@ def main():
     # Fail before any mutation when the supported registration API is unavailable.
     live=subprocess.run(['noctalia','msg','plugins','list'],capture_output=True,text=True)
     if live.returncode:raise RuntimeError('Noctalia IPC unavailable; no files changed: '+live.stderr.strip())
+    bus=subprocess.run(['systemctl','--user','show','--property=Version','--value'],capture_output=True,text=True)
+    if bus.returncode:raise RuntimeError('User systemd bus unavailable; no files changed: '+bus.stderr.strip())
     status=subprocess.run(['systemctl','--user','is-active','macdock.service'],capture_output=True,text=True)
     dock_live=subprocess.run(['qs','-c','MacDock','ipc','call','health','ready'],capture_output=True,text=True)
     if status.returncode and dock_live.returncode==0:raise RuntimeError('Independent Dock running; refusing service takeover')
@@ -120,6 +143,10 @@ def main():
     shutil.copy2(ROOT/'app/MacDock/icon_resolver.py',staged_plugin/'icon_resolver.py')
     for file in staged_plugin.glob('*.py'):compile(file.read_text(),str(file),'exec')
     subprocess.run(['noctalia','plugins','lint',str(staged_plugin)],check=True)
+    try:validate_plugin_registration(staged_plugin,stage)
+    except BaseException:
+        shutil.rmtree(stage,ignore_errors=True)
+        raise
     staged_app=stage/'dock'
     shutil.copytree(app,staged_app)
     (staged_app/'material-icon.frag.qsb').unlink(missing_ok=True)

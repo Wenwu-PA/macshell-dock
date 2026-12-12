@@ -14,7 +14,7 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 sys.path.insert(0,str(ROOT/'bridge'))
 sys.path.insert(0,str(ROOT/'tools'))
 class PluginUpdate(unittest.TestCase):
- def run_update(self, fail=False, previous=False, runtime_failure=False, restored=False, unknown=False, noctalia_version='noctalia v5.4.1', leaked_runtime=False, reset_unloaded=False, material_icons=False, luciole=False):
+ def run_update(self, fail=False, previous=False, runtime_failure=False, restored=False, unknown=False, noctalia_version='noctalia v5.4.1', leaked_runtime=False, reset_unloaded=False, material_icons=False, luciole=False, registration_failure=False):
   with tempfile.TemporaryDirectory() as d:
    base=Path(d);config=base/'config';data=base/'data';state=base/'state';app=config/'quickshell/MacDock';app.mkdir(parents=True)
    for name in ('MacDock.qml','shell.qml','DockGlassPanel.qml'):shutil.copy2(ROOT/'app/MacDock'/name,app/name)
@@ -48,8 +48,8 @@ class PluginUpdate(unittest.TestCase):
      return subprocess.CompletedProcess(argv,1,stdout='',stderr='Unit macdock.service not loaded.')
     if fail and argv[-2:]==['enable','wenwu/macdock']:raise subprocess.CalledProcessError(1,argv)
     return subprocess.CompletedProcess(argv,0,stdout='',stderr='')
-   with patch.dict(os.environ,{'XDG_CONFIG_HOME':str(config),'XDG_DATA_HOME':str(data),'XDG_STATE_HOME':str(state)}),patch.object(sys,'argv',['plugin_install.py','--plugin-update']),patch.object(m.subprocess,'check_output',return_value=noctalia_version),patch.object(m.subprocess,'run',side_effect=run),patch('deployment_probe.verify',return_value={'ready':True,'items':7},side_effect=RuntimeError('empty application model') if runtime_failure else None),patch('noctalia_config.get',return_value={'wenwu/macdock':{'iconSize':64,'automatic':False,'monitor':'DP-1','unifiedOpacity':0}}):
-    if fail or runtime_failure or unknown:
+   with patch.dict(os.environ,{'XDG_CONFIG_HOME':str(config),'XDG_DATA_HOME':str(data),'XDG_STATE_HOME':str(state)}),patch.object(sys,'argv',['plugin_install.py','--plugin-update']),patch.object(m.subprocess,'check_output',return_value=noctalia_version),patch.object(m.subprocess,'run',side_effect=run),patch('deployment_probe.verify',return_value={'ready':True,'items':7},side_effect=RuntimeError('empty application model') if runtime_failure else None),patch('noctalia_config.get',return_value={'wenwu/macdock':{'iconSize':64,'automatic':False,'monitor':'DP-1','unifiedOpacity':0}}),patch.object(m,'validate_plugin_registration',side_effect=RuntimeError('Registration failed') if registration_failure else None):
+    if fail or runtime_failure or unknown or registration_failure:
      expected=self.assertRaisesRegex(RuntimeError,'Local changes in MacDock.qml') if unknown else self.assertRaises((subprocess.CalledProcessError,RuntimeError))
      with expected:m.main()
      if restored:self.assertEqual((app/'MacDock.qml').read_bytes(),restored_bytes)
@@ -58,7 +58,7 @@ class PluginUpdate(unittest.TestCase):
      self.assertEqual(pins.read_text(),'["org.telegram.desktop"]')
      self.assertFalse((app/'config_store.py').exists());self.assertEqual((app/'runtime.py').read_text(),oldruntime)
      self.assertEqual(list(p.name for p in target.iterdir()),['sentinel'])
-     if not unknown:self.assertIn(('systemctl','--user','reset-failed','macdock.service'),calls)
+     if not unknown and not registration_failure:self.assertIn(('systemctl','--user','reset-failed','macdock.service'),calls)
     else:
      m.main()
      migrated=json.loads(settings.read_text());self.assertEqual(migrated['iconSize'],64);self.assertFalse(migrated['automatic']);self.assertEqual(migrated['monitor'],'DP-1');self.assertEqual(migrated['custom'],'keep');self.assertNotIn('unifiedOpacity',migrated)
@@ -89,8 +89,8 @@ class PluginUpdate(unittest.TestCase):
  def test_5_5_0_plugin_update(self):self.run_update(noctalia_version='Noctalia 5.5.0')
  def test_5_4_1_without_prefix(self):self.run_update(noctalia_version='Noctalia 5.4.1')
  def test_unrecognized_version_fails_before_mutation(self):
-  with self.assertRaisesRegex(RuntimeError,'Unsupported Noctalia version: .*5.7.0'):
-   m.validate_noctalia_version('noctalia v5.7.0')
+  with self.assertRaisesRegex(RuntimeError,'Unsupported Noctalia version: .*5.8.0'):
+   m.validate_noctalia_version('noctalia v5.8.0')
  def test_failed_enable_restores_previous_installation(self):self.run_update(fail=True)
 
  def test_reviewed_previous_native_version_updates(self):self.run_update(previous=True)
@@ -105,3 +105,15 @@ class PluginUpdate(unittest.TestCase):
  def test_icon_update_rolls_back_reviewed_luciole_preferences(self):self.run_update(luciole=True,runtime_failure=True)
 
  def test_icon_update_refuses_extra_edits_to_luciole_variant(self):self.run_update(luciole=True,unknown=True)
+
+ def test_noctalia_5_7_update_preserves_luciole_and_pins(self):
+  self.run_update(noctalia_version='noctalia v5.7.0 (v5.7.0)',luciole=True)
+ def test_noctalia_5_7_runtime_failure_rolls_back_complete_release(self):
+  self.run_update(noctalia_version='noctalia v5.7.0',luciole=True,runtime_failure=True)
+ def test_noctalia_5_7_failed_enable_rolls_back(self):
+  self.run_update(noctalia_version='noctalia v5.7.0',fail=True)
+
+ def test_noctalia_5_7_schema_rejection_does_not_stop_existing_dock(self):
+  self.run_update(noctalia_version='noctalia v5.7.0',registration_failure=True)
+ def test_noctalia_5_6_update_remains_supported(self):
+  self.run_update(noctalia_version='noctalia v5.6.0')
