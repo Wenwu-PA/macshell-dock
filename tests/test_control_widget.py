@@ -41,8 +41,8 @@ end
 assert(widget==nil)
 barWidget={setGlyph=function(v)assert(v~='')end,setText=function(v)assert(v=='')end,setTooltip=function(v)assert(v=='MacDock Control')end}
 '''
-  script+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/widget.luau'))+')\nonClick();onClick();assert(toggles==2)\n'
-  script+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/panel.luau'))+')\nonOpen({})\n'+r'''
+  script+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/widget.luau'),ensure_ascii=False)+')\nonClick();onClick();assert(toggles==2)\n'
+  script+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/panel.luau'),ensure_ascii=False)+')\nonOpen({})\n'+r'''
 local function find(node,key)
  if node.key==key then return node end
  for _,child in ipairs(node.children or {})do local result=find(child,key);if result then return result end end

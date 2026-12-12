@@ -5,9 +5,14 @@ import os
 from pathlib import Path
 
 
-def catalog():
-    roots = [Path(os.environ.get('XDG_DATA_HOME', str(Path.home()/'.local/share')))]
-    roots += [Path(p) for p in os.environ.get('XDG_DATA_DIRS','/usr/local/share:/usr/share').split(':') if p]
+def catalog(roots=None):
+    try:
+        from icon_resolver import data_roots
+    except ImportError:
+        import sys
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'app/MacDock'))
+        from icon_resolver import data_roots
+    roots=data_roots() if roots is None else roots
     entries, seen = [], set()
     for root in roots:
         directory = root/'applications'
@@ -27,6 +32,8 @@ def catalog():
 
 def canonical(value, entries):
     # Exact IDs win: org.telegram.desktop is an ID, not a filename suffix.
+    exact=[e['id'] for e in entries if e.get('id')==value]
+    if exact:return exact[0]
     for field in ('id','startupClass'):
         matches=[e['id'] for e in entries if e.get(field) and e[field].casefold()==value.casefold()]
         if len(matches)==1:return matches[0]

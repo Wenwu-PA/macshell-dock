@@ -53,7 +53,7 @@ local function toggle(node,label)
  end
 end
 '''
-  source+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/panel.luau'))+')\nonOpen({})\n'+r'''
+  source+='dofile('+json.dumps(str(ROOT/'noctalia/plugin/panel.luau'),ensure_ascii=False)+')\nonOpen({})\n'+r'''
 -- Opening requests must supersede an older initial-load snapshot.
 cfg.iconSize=60
 onOpen({});finishRead();assert(find(tree,'iconSize').value==60)

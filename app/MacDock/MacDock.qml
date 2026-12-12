@@ -340,9 +340,42 @@ Scope {
     }
     Timer { id: youngWin; interval: 250; onTriggered: root.rebuild() }
 
+    property var resolvedIcons: ({})
+    property int iconGeneration: 0
+    property bool iconWorkerReady: false
+    property bool iconLookupBusy: false
+    property bool iconLookupPending: false
+    function refreshIcons() {
+        if (!iconWorkerReady) { iconLookupPending=true;return; }
+        if (iconLookupBusy) { iconLookupPending=true;return; }
+        iconLookupBusy=true;iconLookupPending=false;iconGeneration++;
+        iconWorker.write(JSON.stringify({generation:iconGeneration,size:Math.ceil(iconSize * effMag),items:items.filter(i=>!i.special && i.kind!=="sep").map(i=>({key:i.key,appId:i.appId || i.key,icon:i.icon || ""}))}) + "\n");
+    }
+    onItemsChanged: refreshIcons()
+    onIconSizeChanged: refreshIcons()
+    Process {
+        id: iconWorker
+        command: ["python3", decodeURIComponent(Qt.resolvedUrl("icon_resolver.py").toString().replace("file://", ""))]
+        running: true
+        stdinEnabled: true
+        onStarted: { root.iconWorkerReady=true;root.iconLookupBusy=false;root.refreshIcons(); }
+        stdout: SplitParser { onRead: data => {
+            root.iconLookupBusy=false;
+            try {
+                const result=JSON.parse(data);
+                if (result.generation===root.iconGeneration) root.resolvedIcons=result.icons;
+                else if (result.error) console.warn("[macdock-icons]",result.error);
+            } catch(error) { console.warn("[macdock-icons] invalid response",error); }
+            if (root.iconLookupPending) Qt.callLater(root.refreshIcons);
+        } }
+        onExited: { root.iconWorkerReady=false;root.iconLookupBusy=false;console.warn("[macdock-icons] resolver stopped"); }
+    }
+    // Cheap directory/file metadata validation in the worker; no periodic recursive scan.
+    Timer { interval: 10000; repeat: true; running: root.dockEnabled; onTriggered: root.refreshIcons() }
+
     function iconSrc(icon) {
         if (!icon) return Quickshell.iconPath("application-x-executable");
-        if (icon.charAt(0) === "/") return "file://" + icon;
+        if (icon.charAt(0) === "/") return "file://" + encodeURI(icon).replace(/#/g,"%23").replace(/\?/g,"%3F");
         return Quickshell.iconPath(icon, "application-x-executable");
     }
     // icon of a dock cell; the Trash switches to the "full" icon while there is something in it
@@ -352,6 +385,7 @@ Scope {
             var p = Quickshell.iconPath("user-trash-full", true);
             if (p !== "") return p;
         }
+        if (it && resolvedIcons[it.key]) return resolvedIcons[it.key];
         return iconSrc(it ? it.icon : "");
     }
 
@@ -788,7 +822,7 @@ Scope {
     }
     Connections {
         target: DesktopEntries.applications
-        function onValuesChanged() { root.rebuild(); }
+        function onValuesChanged() { root.rebuild(); root.refreshIcons(); }
     }
     Timer { id: settle; interval: 350; onTriggered: root.rebuild() }
     Timer { id: pruneTimer; interval: 8200; onTriggered: root.rebuild() }

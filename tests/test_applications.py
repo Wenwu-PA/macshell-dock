@@ -19,7 +19,7 @@ class Applications(unittest.TestCase):
    (user/'applications/foo.desktop').write_text('[Desktop Entry]\nType=Application\nHidden=true\n')
    (system/'applications/sub/bar.desktop').write_text('[Desktop Entry]\nType=Application\nName=Тест\nIcon=bar\nStartupWMClass=BarClass\n')
    with patch.dict(os.environ,{'XDG_DATA_HOME':str(user),'XDG_DATA_DIRS':str(system)}):
-    self.assertEqual(a.catalog(),[{'id':'sub-bar','name':'Тест','icon':'bar','startupClass':'BarClass'}])
+    self.assertEqual(a.catalog(roots=[user,system]),[{'id':'sub-bar','name':'Тест','icon':'bar','startupClass':'BarClass'}])
  def test_pin_edit_rejects_stale_gui_snapshot(self):
   with tempfile.TemporaryDirectory() as d,patch.object(a,'catalog',return_value=[{'id':'kitty'},{'id':'firefox'}]):
    path=Path(d)/'pinned.json'

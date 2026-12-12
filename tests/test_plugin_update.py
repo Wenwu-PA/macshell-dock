@@ -14,12 +14,15 @@ m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
 sys.path.insert(0,str(ROOT/'bridge'))
 sys.path.insert(0,str(ROOT/'tools'))
 class PluginUpdate(unittest.TestCase):
- def run_update(self, fail=False, previous=False, runtime_failure=False, restored=False, unknown=False, noctalia_version='noctalia v5.4.1', leaked_runtime=False, reset_unloaded=False, material_icons=False):
+ def run_update(self, fail=False, previous=False, runtime_failure=False, restored=False, unknown=False, noctalia_version='noctalia v5.4.1', leaked_runtime=False, reset_unloaded=False, material_icons=False, luciole=False):
   with tempfile.TemporaryDirectory() as d:
    base=Path(d);config=base/'config';data=base/'data';state=base/'state';app=config/'quickshell/MacDock';app.mkdir(parents=True)
    for name in ('MacDock.qml','shell.qml','DockGlassPanel.qml'):shutil.copy2(ROOT/'app/MacDock'/name,app/name)
    if previous:
     shutil.copy2(ROOT/'tests/fixtures/native-before-control.qml',app/'MacDock.qml')
+   if luciole:
+    shutil.copy2(ROOT/'tests/fixtures/native-luciole-before-icon-resolver.qml',app/'MacDock.qml')
+    if unknown:(app/'MacDock.qml').write_bytes((app/'MacDock.qml').read_bytes()+b'\n// unreviewed edit\n')
    if restored:
     restored_bytes=(ROOT/'tests/fixtures/native-after-restore.qml').read_bytes()
     import hashlib
@@ -64,8 +67,13 @@ class PluginUpdate(unittest.TestCase):
      self.assertIn("'-n'",(app/'runtime.py').read_text())
      self.assertNotIn('macdock-launch.lock',(app/'runtime.py').read_text())
      self.assertIn(('systemctl','--user','reset-failed','macdock.service'),calls)
-     self.assertEqual((app/'MacDock.qml').read_bytes(),(ROOT/'app/MacDock/MacDock.qml').read_bytes())
+     expected_qml=(ROOT/'app/MacDock/MacDock.qml').read_bytes()
+     if luciole:
+      expected_qml=expected_qml.replace(b'"org.gnome.Nautilus", "org.kde.dolphin", "thunar",',b'"org.gnome.Nautilus", "dev.noctalia.luciole", "thunar",').replace(b'if command -v dolphin >/dev/null 2>&1; then exec dolphin trash:/; fi; ',b'if command -v luciole >/dev/null 2>&1; then exec luciole trash:///; fi; ')
+     self.assertEqual((app/'MacDock.qml').read_bytes(),expected_qml)
      self.assertTrue((target/'widget.luau').exists())
+     for installed in (app/'icon_resolver.py',target/'icon_resolver.py'):
+      self.assertEqual(installed.read_bytes(),(ROOT/'app/MacDock/icon_resolver.py').read_bytes())
      if material_icons:
       self.assertFalse(retired_shader.exists())
       self.assertNotIn('materialIconTint',migrated)
@@ -92,3 +100,8 @@ class PluginUpdate(unittest.TestCase):
  def test_restored_release_updates(self):self.run_update(restored=True)
  def test_restored_release_with_any_extra_edit_is_rejected(self):self.run_update(restored=True,unknown=True)
  def test_restored_release_is_retained_after_runtime_failure(self):self.run_update(restored=True,runtime_failure=True)
+
+ def test_icon_update_preserves_reviewed_luciole_preferences(self):self.run_update(luciole=True)
+ def test_icon_update_rolls_back_reviewed_luciole_preferences(self):self.run_update(luciole=True,runtime_failure=True)
+
+ def test_icon_update_refuses_extra_edits_to_luciole_variant(self):self.run_update(luciole=True,unknown=True)

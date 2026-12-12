@@ -140,3 +140,7 @@ python3 tools/check_reveal_geometry.py # optional offscreen Qt animation probe
 
 The tests include isolated installation, update, persistence and rollback scenarios. Hardware/display acceptance
 must be performed separately. MIT license and original copyright notices are retained.
+
+## Application icons
+
+[Icon lookup, Flatpak exports and verification limits](docs/ICON-RESOLUTION.md).

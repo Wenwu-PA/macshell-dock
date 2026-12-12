@@ -18,6 +18,10 @@ REVIEWED_PREVIOUS_RUNTIME_HASHES = {
     'c6006bab82921f9679f716c397fc11be07dfb667c3e2788707ad37d93b86f344',
 }
 
+# Reviewed installed variant: Luciole default/file-manager selection only.
+# Match complete bytes; arbitrary local QML edits still block the transaction.
+REVIEWED_LUCIOLE_QML = '83b08ed8e9dc49542e0539703de3e0a66059c2a3ea81b83f04ac0f9b16c14b21'
+
 def validate_noctalia_version(output):
     match = re.search(r'(?<![\d.])v?(\d+)\.(\d+)\.(\d+)(?![\d.])', output, re.I)
     found = tuple(map(int, match.groups())) if match else None
@@ -52,7 +56,7 @@ def main():
     if target.exists():
         for path in target.rglob('*'):
             if path.is_symlink():raise RuntimeError('Plugin contains a symlink: '+str(path))
-    for name in ('MacDock.qml','shell.qml','config_store.py','runtime.py','integration_cleanup.py','integration_bar_style.py','noctalia_config.py'):
+    for name in ('MacDock.qml','shell.qml','config_store.py','icon_resolver.py','runtime.py','integration_cleanup.py','integration_bar_style.py','noctalia_config.py'):
         refuse_symlink(app/name)
     backup=state/'macdock/plugin-backups'/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     backup.mkdir(parents=True)
@@ -76,8 +80,12 @@ def main():
         comparison=old
         if name=='shell.qml':comparison=re.sub(rb'^//@ pragma IconTheme .+$',b'//@ pragma IconTheme MacOS-Like-Dark',old,flags=re.M)
         new=(ROOT/'app/MacDock'/name).read_bytes()
-        if hashlib.sha256(comparison).hexdigest() not in (bases[name] if isinstance(bases[name],list) else [bases[name]]) and comparison != new:
+        luciole_variant = name=='MacDock.qml' and hashlib.sha256(comparison).hexdigest()==REVIEWED_LUCIOLE_QML
+        if not luciole_variant and hashlib.sha256(comparison).hexdigest() not in (bases[name] if isinstance(bases[name],list) else [bases[name]]) and comparison != new:
             raise RuntimeError('Local changes in '+name+'; merge before updating')
+        if luciole_variant:
+            new=new.replace(b'"org.gnome.Nautilus", "org.kde.dolphin", "thunar",',b'"org.gnome.Nautilus", "dev.noctalia.luciole", "thunar",')
+            new=new.replace(b'if command -v dolphin >/dev/null 2>&1; then exec dolphin trash:/; fi; ',b'if command -v luciole >/dev/null 2>&1; then exec luciole trash:///; fi; ')
         if name=='shell.qml':
             theme=re.search(rb'^//@ pragma IconTheme .+$',old,re.M)
             if theme:new=re.sub(rb'^//@ pragma IconTheme .+$',lambda _:theme.group(),new,flags=re.M)
@@ -85,6 +93,8 @@ def main():
         shutil.copy2(app/name,backup/name)
     helper=app/'config_store.py'
     if helper.exists():shutil.copy2(helper,backup/'config_store.py')
+    replacements['icon_resolver.py']=(ROOT/'app/MacDock/icon_resolver.py').read_bytes()
+    if (app/'icon_resolver.py').exists():shutil.copy2(app/'icon_resolver.py',backup/'icon_resolver.py')
     replacements['config_store.py']=(ROOT/'app/MacDock/config_store.py').read_bytes()
     runtime=(ROOT/'tools/runtime.py').read_bytes()
     installed_runtime=app/'runtime.py'
@@ -107,6 +117,7 @@ def main():
     for name in ('bridge.py','dock_process.py','settings_store.py','monitors.py','native_blur.py','options.py','wayland_probe.py','noctalia_config.py','icon_theme.py','applications.py'):
         shutil.copy2(ROOT/'bridge'/name,staged_plugin/name)
     shutil.copy2(ROOT/'app/MacDock/config_store.py',staged_plugin/'config_store.py')
+    shutil.copy2(ROOT/'app/MacDock/icon_resolver.py',staged_plugin/'icon_resolver.py')
     for file in staged_plugin.glob('*.py'):compile(file.read_text(),str(file),'exec')
     subprocess.run(['noctalia','plugins','lint',str(staged_plugin)],check=True)
     staged_app=stage/'dock'

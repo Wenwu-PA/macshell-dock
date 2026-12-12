@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.4 — pending live acceptance
+
+- Resolve application icons asynchronously from XDG desktop entries, active theme
+  inheritance and hicolor, including user/system Flatpak exports absent from XDG_DATA_DIRS.
+- Preserve user desktop overrides and explicit custom icons; reject ambiguous class aliases.
+- Bound missing-icon caching and invalidate replaced files even when OSTree preserves mtime=0.
+- Install the shared resolver with both the Dock and the control bridge, with rollback.
+- Derive the archive version from the plugin manifest.
+
 ## Unreleased
 
 - Remove the Material app icon mode and clean up its installed shader and settings on update.
