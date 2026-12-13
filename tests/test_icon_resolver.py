@@ -1,8 +1,8 @@
-import sys,tempfile,time,unittest,os,json,subprocess
+import sys,tempfile,time,unittest,os,json,subprocess,select
 from pathlib import Path
 from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'app/MacDock'))
-from icon_resolver import Resolver,data_roots,file_uri
+from icon_resolver import Resolver,data_roots,file_uri,DirectoryEvents
 class Icons(unittest.TestCase):
  def setUp(self):
   self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.base=Path(self.tmp.name)
@@ -65,3 +65,66 @@ class Icons(unittest.TestCase):
   result=subprocess.run([sys.executable,str(ROOT/'app/MacDock/icon_resolver.py')],input=json.dumps(request)+'\n',text=True,capture_output=True,check=True)
   reply=json.loads(result.stdout);self.assertEqual(reply['generation'],7)
   self.assertTrue(reply['icons']['custom'].startswith(icon.as_uri()+'?macdock-revision='))
+
+ def test_positive_cache_does_not_repeat_theme_search_after_ten_seconds(self):
+  image=self.image(self.system,'hicolor','stable')
+  with patch('icon_resolver.time.monotonic',return_value=1):
+   self.assertEqual(self.r.resolve('',icon='stable'),image)
+  with patch('icon_resolver.time.monotonic',return_value=1001),patch.object(self.r,'themed',wraps=self.r.themed) as themed,patch('icon_resolver.os.walk',wraps=os.walk) as walk:
+   self.assertEqual(self.r.resolve('',icon='stable'),image)
+   self.assertEqual(themed.call_count,0);self.assertEqual(walk.call_count,0)
+
+ def test_positive_cache_invalidates_for_new_higher_priority_icon(self):
+  low=self.image(self.system,'hicolor','priority')
+  self.assertEqual(self.r.resolve('',icon='priority'),low)
+  high=self.image(self.user,'hicolor','priority')
+  with patch('icon_resolver.time.monotonic',return_value=time.monotonic()+11):
+   self.assertEqual(self.r.resolve('',icon='priority'),high)
+
+ def event_watch(self):
+  try:watch=DirectoryEvents()
+  except (OSError,AttributeError) as error:self.skipTest(str(error))
+  self.addCleanup(watch.close);return watch
+
+ def test_inotify_detects_icon_updates_and_ignores_unrelated_parent_writes(self):
+  watch=self.event_watch()
+  self.r.resolve('',icon='future')
+  watch.sync(self.r);self.assertTrue(watch.complete)
+  (self.user/'unrelated.txt').write_text('not an icon/theme change')
+  select.select([watch.fd],[],[],.1);self.assertFalse(watch.consume())
+  self.image(self.system,'hicolor','future')
+  self.assertTrue(select.select([watch.fd],[],[],1)[0]);self.assertTrue(watch.consume())
+  self.r.refresh(force=True);self.r.resolve('',icon='future');watch.sync(self.r)
+  watch.consume() # Retired-watch IN_IGNORED events must not trigger another refresh.
+  self.assertFalse(watch.consume())
+
+ def test_inotify_follows_external_symlink_targets(self):
+  external=self.base/'external';external.mkdir();target=external/'actual.png';target.write_bytes(b'old')
+  link=self.user/'linked.png';link.symlink_to(target)
+  self.r.resolve('no-desktop',icon=str(link))
+  watch=self.event_watch();watch.sync(self.r)
+  target.write_bytes(b'new')
+  self.assertTrue(select.select([watch.fd],[],[],1)[0]);self.assertTrue(watch.consume())
+
+ def test_real_worker_is_idle_and_pushes_change_notification(self):
+  watch=self.event_watch() # Skip cleanly where inotify is unsupported.
+  icon=self.base/'worker-icon.png';icon.write_bytes(b'old')
+  env=dict(os.environ,XDG_DATA_HOME=str(self.user),XDG_DATA_DIRS=str(self.system))
+  process=subprocess.Popen([sys.executable,str(ROOT/'app/MacDock/icon_resolver.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+  def close():
+   if process.poll() is None:process.terminate()
+   process.communicate(timeout=5)
+  self.addCleanup(close)
+  request={'generation':1,'theme':'hicolor','items':[{'key':'image','appId':'not-installed-event-fixture','icon':str(icon)}]}
+  def send():process.stdin.write((json.dumps(request)+'\n').encode());process.stdin.flush()
+  def receive():
+   self.assertTrue(select.select([process.stdout],[],[],4)[0]);return json.loads(process.stdout.readline())
+  send();first=receive();self.assertEqual(first['generation'],1)
+  self.assertFalse(select.select([process.stdout],[],[],.3)[0])
+  icon.write_bytes(b'updated')
+  self.assertEqual(receive(),{'changed':True})
+  request['generation']=2;send();second=receive()
+  self.assertNotEqual(first['icons']['image'],second['icons']['image'])
+  self.assertFalse(select.select([process.stdout],[],[],.3)[0])
+  process.stdin.close();process.stdin=None
+  self.assertEqual(process.wait(timeout=4),0)

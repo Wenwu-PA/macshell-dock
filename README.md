@@ -123,8 +123,8 @@ See [troubleshooting and recovery](docs/TROUBLESHOOTING.md).
 
 ## Known Limitations
 
-- Experimental v0.1.0 source preparation: live Hyprland/NVIDIA visual acceptance is outstanding. Automated/offscreen
-  checks do not establish flicker-free reveal, working compositor blur or capsule input behavior.
+- Live acceptance covers the author's CachyOS/Hyprland setup with Noctalia 5.7.0 and two monitors;
+  other supported Noctalia versions retain API 42 compatibility but were not all retested visually for 0.1.4.
 - Native blur intensity follows compositor settings; MacDock does not change global blur settings.
 - Some advanced preferences are JSON-only; Control deliberately has no scrolling or secondary editor pages.
 - No screenshot, live wallpaper capture or custom optical shader is used.

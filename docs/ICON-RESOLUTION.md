@@ -32,10 +32,17 @@ No shell interpolation, image capture, network request, new daemon or disk cache
 - Registered AppImages, Wine/Proton launchers and Steam games use the same desktop
   identity mechanism. Embedded icons from unregistered AppImages and unregistered
   Wine executables are not extracted; the existing Qt fallback remains available.
-- Missing results expire after ten seconds. File/directory metadata invalidates
-  the desktop/theme index; metadata checks occur on requests, at most every two
-  seconds. QML requests a refresh every ten seconds while the Dock is enabled.
-  Recursive desktop scans happen only initially or after watched metadata changes.
+- Positive results remain cached until their file or catalog metadata changes;
+  only missing results have a ten-second retry TTL. Successful hits no longer
+  trigger a repeated traversal of the icon theme every ten seconds.
+- The existing worker blocks in select on stdin and one inotify descriptor.
+  Directory edits are coalesced for 150 ms and notify QML to request a fresh
+  batch. QML has no periodic icon-refresh timer. Missing directories are covered
+  by watches on the nearest existing parent; symlink targets are watched too.
+- If inotify is unavailable or coverage is incomplete, a clearly logged ten-second
+  metadata fallback preserves updates. This fallback is not the normal idle path.
+  Metadata validation on real requests remains; recursive desktop scans occur
+  only initially or after catalog/theme edits, not continuously in idle.
 - File URI revisions include inode, ctime, mtime and size. Flatpak/OSTree exports
   can retain mtime=0 across updates; mtime alone would leave Qt's image cache stale.
 
@@ -70,25 +77,17 @@ CPU/GPU/memory delta. The worker
 blocks on stdin between requests. GPU/VRAM impact and idle service CPU were not
 measurable without access to the user's service/session.
 
-## Remaining live acceptance
+## Installed acceptance
 
-1. Run `./install.sh --plugin-update` in the real Noctalia/Hyprland session.
-   Noctalia 5.7.0 host compatibility has since been audited; see
-   [the compatibility report](NOCTALIA-5.7-COMPATIBILITY.md). It must
-   pass readiness and installed-file checks, or restore the complete previous Dock.
-2. Verify icons for Nadare, Zen, Waywallen, Steam, Luciole and installed KDE/GTK,
-   Wine/Proton apps, including custom icon overrides; verify a single Dock process.
-3. For Nadare, first back up the local desktop entry and compare it with the
-   exported entry. Retire only the confirmed Icon-only workaround after validating
-   the original export with the probe and the updated Dock. Keep the backup.
-4. Restart macdock.service; install/update/remove an application and change its icon
-   theme. Confirm icons refresh within ten seconds and inspect the service journal.
-5. Measure idle CPU/RAM/GPU before and after under the same workload.
+The complete update was installed through the transactional installer in the
+actual Hyprland session with Noctalia 5.7.0. Readiness, nonempty application model,
+plugin/panel checks and preservation of settings/pins passed. The confirmed
+Icon-only Nadare desktop workaround was retired with a backup; the custom PNG
+was retained. The user confirmed visual icon, Control and animation acceptance.
 
-The workaround is intentionally still present. The initial installation attempt was rejected because Noctalia 5.7.0 was not yet
-allowed. The compatibility follow-up adds audited 5.7.0 support; installation is
-still pending access to the actual user IPC sockets and installation directories.
-A production GitHub Release must wait for these live installation checks.
+The idle CPU regression found before publication was corrected. See
+[performance verification](PERFORMANCE-0.1.4.md) for whole-service and per-process
+measurements, native filesystem-event checks and limits of the sample.
 
 ## Primary references
 

@@ -2,8 +2,9 @@
 
 ## Scope and evidence
 
-The icon resolver is unchanged in this follow-up. No Noctalia source, global
-session environment, Dock appearance, animation or user configuration is modified.
+The compatibility audit changes no Noctalia source or global session environment.
+The later icon-performance fix changes cache invalidation and notification only;
+Dock appearance, animation and user preferences are preserved.
 
 The audit uses Noctalia release tag `v5.7.0`, commit
 `e0a4374110154eda3c0d012f70a4e375f0f33a27`, and the installed
@@ -75,23 +76,22 @@ rollback remain mandatory. Offline validation does not establish live callbacks.
 - User-bus failure before creating backups; a zero exit with an unknown-widget
   warning is rejected.
 
-The full regression run passes 134 tests; installed-host plugin lint reports
-0 errors and 0 warnings. QML syntax checks pass, and the QML/resolver source
-is unchanged from the prepared 0.1.4 commit.
+The final regression run passes 152 tests; installed-host plugin lint reports
+0 errors and 0 warnings. QML syntax checks pass; icon performance is covered separately in
+[performance verification](PERFORMANCE-0.1.4.md).
 
-The Lua host model and offline registry are not visual tests. Live widget clicks,
-icon appearance and post-update behavior remain unverified until installation in
-the actual Hyprland session is possible.
+The Lua host model and offline registry are not visual tests. The update has now also passed real installation checks in Hyprland and user
+visual acceptance.
 
 ## Execution restrictions and measurements
 
-The agent has UID 1000 and the real session variables; user bus, Noctalia,
+The initial restricted agent had UID 1000 and the real session variables; user bus, Noctalia,
 Wayland and Hyprland sockets exist. Unix socket creation/connect attempts return
 EPERM inside the agent. `/run` is mounted read-only and `/proc` has an isolated PID
 view. The requested unsandboxed diagnostic command was rejected by the execution
 policy (`sandbox_approval: false`). No IPC address, global environment, daemon or
-user permission was altered to work around that boundary. The permission profile
-must permit session IPC and writes to the installation paths before deployment.
+user permission was altered to work around that boundary. The permission profile was subsequently changed and the transactional update
+completed through the actual session.
 
 Read-only cgroup accounting is accessible. A 20-second **before-update** sample of
 the entire existing `macdock.service` cgroup measured:
@@ -102,9 +102,9 @@ the entire existing `macdock.service` cgroup measured:
 - Anonymous memory at the end: 170.4 MiB; file-backed accounting: 92.9 MiB.
 - Process count: consistently 2.
 
-No after-update measurement is claimed. This short baseline cannot establish leak
-freedom or idle GPU/VRAM impact. Do not compare it with the standalone resolver's
-Python-only microbenchmark as though they measured the same workload.
+This historical short baseline cannot establish leak freedom or idle GPU/VRAM
+impact. For comparable warmed measurements before and after the cache fix, see
+[performance verification](PERFORMANCE-0.1.4.md).
 
 ## Sources
 

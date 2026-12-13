@@ -360,18 +360,18 @@ Scope {
         stdinEnabled: true
         onStarted: { root.iconWorkerReady=true;root.iconLookupBusy=false;root.refreshIcons(); }
         stdout: SplitParser { onRead: data => {
-            root.iconLookupBusy=false;
             try {
                 const result=JSON.parse(data);
+                if (result.changed) { root.refreshIcons(); return; }
+                root.iconLookupBusy=false;
                 if (result.generation===root.iconGeneration) root.resolvedIcons=result.icons;
                 else if (result.error) console.warn("[macdock-icons]",result.error);
-            } catch(error) { console.warn("[macdock-icons] invalid response",error); }
+            } catch(error) { root.iconLookupBusy=false;console.warn("[macdock-icons] invalid response",error); }
             if (root.iconLookupPending) Qt.callLater(root.refreshIcons);
         } }
         onExited: { root.iconWorkerReady=false;root.iconLookupBusy=false;console.warn("[macdock-icons] resolver stopped"); }
     }
-    // Cheap directory/file metadata validation in the worker; no periodic recursive scan.
-    Timer { interval: 10000; repeat: true; running: root.dockEnabled; onTriggered: root.refreshIcons() }
+    // The existing worker signals catalog/theme edits through inotify; no idle timer.
 
     function iconSrc(icon) {
         if (!icon) return Quickshell.iconPath("application-x-executable");

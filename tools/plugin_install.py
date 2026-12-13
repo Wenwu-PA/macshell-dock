@@ -20,7 +20,10 @@ REVIEWED_PREVIOUS_RUNTIME_HASHES = {
 
 # Reviewed installed variant: Luciole default/file-manager selection only.
 # Match complete bytes; arbitrary local QML edits still block the transaction.
-REVIEWED_LUCIOLE_QML = '83b08ed8e9dc49542e0539703de3e0a66059c2a3ea81b83f04ac0f9b16c14b21'
+REVIEWED_LUCIOLE_QML = {
+    '83b08ed8e9dc49542e0539703de3e0a66059c2a3ea81b83f04ac0f9b16c14b21',
+    '8877f0b38e75abb15a274525af7b25d29715ddb0b16c6651a50174f75771a483',
+}
 
 def validate_noctalia_version(output):
     match = re.search(r'(?<![\d.])v?(\d+)\.(\d+)\.(\d+)(?![\d.])', output, re.I)
@@ -103,7 +106,8 @@ def main():
         comparison=old
         if name=='shell.qml':comparison=re.sub(rb'^//@ pragma IconTheme .+$',b'//@ pragma IconTheme MacOS-Like-Dark',old,flags=re.M)
         new=(ROOT/'app/MacDock'/name).read_bytes()
-        luciole_variant = name=='MacDock.qml' and hashlib.sha256(comparison).hexdigest()==REVIEWED_LUCIOLE_QML
+        luciole_current = new.replace(b'"org.gnome.Nautilus", "org.kde.dolphin", "thunar",',b'"org.gnome.Nautilus", "dev.noctalia.luciole", "thunar",').replace(b'if command -v dolphin >/dev/null 2>&1; then exec dolphin trash:/; fi; ',b'if command -v luciole >/dev/null 2>&1; then exec luciole trash:///; fi; ')
+        luciole_variant = name=='MacDock.qml' and (hashlib.sha256(comparison).hexdigest() in REVIEWED_LUCIOLE_QML or comparison==luciole_current)
         if not luciole_variant and hashlib.sha256(comparison).hexdigest() not in (bases[name] if isinstance(bases[name],list) else [bases[name]]) and comparison != new:
             raise RuntimeError('Local changes in '+name+'; merge before updating')
         if luciole_variant:

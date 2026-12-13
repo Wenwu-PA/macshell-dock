@@ -1,0 +1,2 @@
+# Historical QML fixtures are exact-byte release blobs, including original whitespace.
+tests/fixtures/*.qml -whitespace

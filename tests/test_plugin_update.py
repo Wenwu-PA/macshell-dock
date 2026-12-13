@@ -21,7 +21,7 @@ class PluginUpdate(unittest.TestCase):
    if previous:
     shutil.copy2(ROOT/'tests/fixtures/native-before-control.qml',app/'MacDock.qml')
    if luciole:
-    shutil.copy2(ROOT/'tests/fixtures/native-luciole-before-icon-resolver.qml',app/'MacDock.qml')
+    shutil.copy2(ROOT/('tests/fixtures/native-luciole-before-icon-events.qml' if luciole=='014' else 'tests/fixtures/native-luciole-before-icon-resolver.qml'),app/'MacDock.qml')
     if unknown:(app/'MacDock.qml').write_bytes((app/'MacDock.qml').read_bytes()+b'\n// unreviewed edit\n')
    if restored:
     restored_bytes=(ROOT/'tests/fixtures/native-after-restore.qml').read_bytes()
@@ -117,3 +117,7 @@ class PluginUpdate(unittest.TestCase):
   self.run_update(noctalia_version='noctalia v5.7.0',registration_failure=True)
  def test_noctalia_5_6_update_remains_supported(self):
   self.run_update(noctalia_version='noctalia v5.6.0')
+
+ def test_icon_event_update_accepts_exact_installed_014(self):self.run_update(luciole='014')
+ def test_icon_event_update_rejects_unreviewed_edits_to_014(self):self.run_update(luciole='014',unknown=True)
+ def test_icon_event_failure_restores_installed_014(self):self.run_update(luciole='014',runtime_failure=True)

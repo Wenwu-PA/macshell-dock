@@ -20,7 +20,7 @@ def clean(info):
 with tarfile.open(out, 'w:gz') as archive:
     for name in ('app', 'tools', 'tests', 'noctalia', 'bridge', 'README.md', 'README.ru.md', 'CHANGELOG.md', 'NOTICE', 'LICENSE', 'sources.lock.json', 'install.sh', 'uninstall.sh', 'run.sh', 'Makefile'):
         archive.add(ROOT / name, arcname=prefix+'/' + name, filter=clean)
-    for name in ('CONFIGURATION.md','TROUBLESHOOTING.md','RELEASE-v'+version+'.md','ICON-RESOLUTION.md','NOCTALIA-5.7-COMPATIBILITY.md'):
+    for name in ('CONFIGURATION.md','TROUBLESHOOTING.md','RELEASE-v'+version+'.md','ICON-RESOLUTION.md','NOCTALIA-5.7-COMPATIBILITY.md','PERFORMANCE-0.1.4.md'):
         archive.add(ROOT/'docs'/name, arcname=prefix+'/docs/'+name, filter=clean)
 checksum = hashlib.sha256(out.read_bytes()).hexdigest()
 (out.parent / (out.name + '.sha256')).write_text(checksum + '  ' + out.name + '\n')

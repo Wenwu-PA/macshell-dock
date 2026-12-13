@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.4 — pending live acceptance
+## 0.1.4 — 2026-12-13
 
 - Audit Noctalia 5.7.0's cumulative API 3–60 while retaining Plugin API 42 and
   compatibility with 5.4.1, 5.5.0 and 5.6.0.
@@ -9,6 +9,12 @@
 - Refresh panel monitor metadata from output snapshots: onOutputsChanged belongs
   to services, and stale asynchronous metadata must not overwrite newer geometry.
 
+- Remove repeated idle icon searches: cache positive hits until invalidation and
+  replace QML's ten-second refresh timer with inotify in the existing worker.
+- Keep missing-icon retries and a logged metadata fallback when native watching
+  is unavailable, without creating an additional process.
+- Verify live installation, Native Blur readiness and user visual acceptance on
+  Noctalia 5.7.0; preserve Nadare's exported icon without a per-app desktop override.
 - Resolve application icons asynchronously from XDG desktop entries, active theme
   inheritance and hicolor, including user/system Flatpak exports absent from XDG_DATA_DIRS.
 - Preserve user desktop overrides and explicit custom icons; reject ambiguous class aliases.
@@ -50,4 +56,4 @@
 - Staged installation, one-time migration, full backups and rollback.
 - Removed working Liquid Glass and experimental Noctalia components.
 
-Live Hyprland visual acceptance remains outstanding; no GitHub Release has been published.
+The initial 0.1.0 source preparation was not published as a GitHub Release.

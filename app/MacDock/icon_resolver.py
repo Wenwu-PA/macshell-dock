@@ -3,6 +3,9 @@
 Qt supplies the immediate fallback while this worker resolves file-backed icons.
 """
 import configparser
+import ctypes
+import select
+import struct
 import json
 import os
 from pathlib import Path
@@ -119,7 +122,8 @@ class Resolver:
     def resolve(self,identity,icon='',theme='',size=64):
         self.refresh()
         key=(identity,icon,theme,size);now=time.monotonic();cached=self.cache.get(key)
-        if cached and now-cached[0]<10 and (cached[1] is None or stamp(cached[1])==cached[2]):return cached[1]
+        # Positive hits live until metadata changes, not until a periodic TTL.
+        if cached and ((cached[1] is None and now-cached[0]<10) or (cached[1] is not None and stamp(cached[1])==cached[2])):return cached[1]
         entry=self.entry(identity)
         # Winning .desktop (including explicit absolute/user icon) beats an alias' stale icon.
         name=entry['icon'] if entry else icon
@@ -145,19 +149,117 @@ def file_uri(path):
     # OSTree/Flatpak exports can deliberately have mtime=0 across updates.
     return path.as_uri()+'?macdock-revision='+'-'.join(map(str,stamp(path) or ()))
 
+class DirectoryEvents:
+    """One inotify fd in the existing worker; no thread, daemon or subprocess."""
+    MASK=0x00000004|0x00000008|0x00000040|0x00000080|0x00000100|0x00000200|0x00000400|0x00000800
+    def __init__(self):
+        self.lib=ctypes.CDLL(None,use_errno=True)
+        self.lib.inotify_init1.argtypes=[ctypes.c_int]
+        self.lib.inotify_add_watch.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_uint32]
+        self.lib.inotify_rm_watch.argtypes=[ctypes.c_int,ctypes.c_int]
+        self.fd=self.lib.inotify_init1(os.O_NONBLOCK|os.O_CLOEXEC)
+        if self.fd<0:raise OSError(ctypes.get_errno(),'inotify_init1')
+        self.watches={};self.interests={};self.complete=True
+
+    def sync(self,resolver):
+        wanted={}
+        paths=set(resolver.watched)
+        paths.update(r/'applications' for r in resolver.roots)
+        for _,path,_ in resolver.cache.values():
+            if path is not None:
+                paths.add(path)
+                try:paths.add(path.resolve(strict=True))
+                except OSError:pass
+        for path in paths:
+            parent=path
+            while not parent.is_dir() and parent!=parent.parent:parent=parent.parent
+            anchor=parent
+            parent=parent.resolve()
+            if path.is_dir():names=None
+            else:
+                # Watch only the first missing component, not unrelated HOME writes.
+                try:names={path.relative_to(anchor).parts[0]}
+                except (ValueError,IndexError):names={path.name}
+            if parent not in wanted:wanted[parent]=names
+            elif wanted[parent] is not None:
+                if names is None:wanted[parent]=None
+                else:wanted[parent].update(names)
+        complete=True
+        for parent in wanted:
+            identity=stamp(parent)
+            if identity is None:complete=False;continue
+            if parent in self.watches and self.watches[parent][1]==identity[:2]:continue
+            wd=self.lib.inotify_add_watch(self.fd,os.fsencode(parent),self.MASK)
+            if wd<0:complete=False;continue
+            self.watches[parent]=(wd,identity[:2])
+        for parent in set(self.watches)-set(wanted):
+            wd,_=self.watches.pop(parent);self.lib.inotify_rm_watch(self.fd,wd)
+        self.interests=wanted;self.complete=complete
+
+    def consume(self):
+        changed=False
+        while True:
+            try:data=os.read(self.fd,65536)
+            except BlockingIOError:break
+            offset=0
+            while offset<len(data):
+                wd,mask,_,size=struct.unpack_from('iIII',data,offset)
+                name=os.fsdecode(data[offset+16:offset+16+size].split(b'\0',1)[0]);offset+=16+size
+                if mask&0x00008000: # IN_IGNORED: a retired/deleted watch, not a new edit
+                    for parent,item in list(self.watches.items()):
+                        if item[0]==wd:del self.watches[parent]
+                    continue
+                if mask&0x00004000:changed=True;continue # Queue overflow: rebuild safely.
+                for parent,(watch,_) in self.watches.items():
+                    if watch==wd and (not name or self.interests.get(parent) is None or name in self.interests[parent]):
+                        changed=True;break
+        return changed
+
+    def close(self):os.close(self.fd)
+
+
 def serve():
-    resolver=Resolver()
-    for line in sys.stdin:
-        try:
-            request=json.loads(line);theme=request.get('theme','')
-            if not theme:
-                text=(Path(__file__).parent/'shell.qml').read_text()
-                theme=next((x.split('IconTheme ',1)[1].strip() for x in text.splitlines() if x.startswith('//@ pragma IconTheme ')),'hicolor')
-            result={}
-            for item in request.get('items',[])[:512]:
-                path=resolver.resolve(str(item.get('appId','')),str(item.get('icon','')),theme,int(request.get('size',64)))
-                result[str(item['key'])]=(file_uri(path)) if path else ''
-            print(json.dumps({'generation':request.get('generation'), 'icons':result}),flush=True)
-        except (OSError,ValueError,TypeError,KeyError) as error:
-            print(json.dumps({'generation':None,'error':str(error)}),flush=True)
+    resolver=Resolver();watch=None
+    try:watch=DirectoryEvents()
+    except (OSError,AttributeError) as error:
+        print('[macdock-icons] inotify unavailable; using 10s metadata fallback: '+str(error),file=sys.stderr,flush=True)
+    buffer=b'';dirty=False;notified=False;deadline=None;warned=False
+    try:
+        while True:
+            fallback=watch is None or not watch.complete
+            timeout=max(0,deadline-time.monotonic()) if deadline is not None else (10 if fallback and not notified else None)
+            ready,_,_=select.select([sys.stdin.fileno()]+([watch.fd] if watch else []),[],[],timeout)
+            if watch and watch.fd in ready and watch.consume():
+                dirty=True
+                if not notified:deadline=time.monotonic()+.15
+            if sys.stdin.fileno() in ready:
+                chunk=os.read(sys.stdin.fileno(),65536)
+                if not chunk:return
+                buffer+=chunk
+                while b'\n' in buffer:
+                    line,buffer=buffer.split(b'\n',1)
+                    try:
+                        request=json.loads(line);theme=request.get('theme','')
+                        if not theme:
+                            text=(Path(__file__).parent/'shell.qml').read_text()
+                            theme=next((x.split('IconTheme ',1)[1].strip() for x in text.splitlines() if x.startswith('//@ pragma IconTheme ')),'hicolor')
+                        resolver.refresh(force=dirty);dirty=False;notified=False;deadline=None
+                        result={}
+                        for item in request.get('items',[])[:512]:
+                            path=resolver.resolve(str(item.get('appId','')),str(item.get('icon','')),theme,int(request.get('size',64)))
+                            result[str(item['key'])]=file_uri(path) if path else ''
+                        if watch:
+                            watch.sync(resolver)
+                            # Close the initial scan/watch-registration race without idle polling.
+                            if any(stamp(p)!=value for p,value in resolver.watched.items()):
+                                dirty=True;deadline=time.monotonic()+.15
+                            if not watch.complete and not warned:
+                                print('[macdock-icons] incomplete inotify coverage; using 10s metadata fallback',file=sys.stderr,flush=True);warned=True
+                        print(json.dumps({'generation':request.get('generation'), 'icons':result}),flush=True)
+                    except (OSError,ValueError,TypeError,KeyError) as error:
+                        print(json.dumps({'generation':None,'error':str(error)}),flush=True)
+            if not notified and ((deadline is not None and time.monotonic()>=deadline) or (not ready and fallback)):
+                print(json.dumps({'changed':True}),flush=True);notified=True;deadline=None
+    finally:
+        if watch:watch.close()
 if __name__=='__main__':serve()
